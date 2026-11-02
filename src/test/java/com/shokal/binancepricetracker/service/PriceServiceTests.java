@@ -1,12 +1,11 @@
 package com.shokal.binancepricetracker.service;
 
 import com.shokal.binancepricetracker.BinanceClient;
-import com.shokal.binancepricetracker.dto.AvgPriceResponse;
-import com.shokal.binancepricetracker.dto.BinancePriceResponse;
-import com.shokal.binancepricetracker.dto.PagedPriceResponse;
-import com.shokal.binancepricetracker.dto.PriceResponse;
+import com.shokal.binancepricetracker.dto.*;
 import com.shokal.binancepricetracker.entity.Price;
+import com.shokal.binancepricetracker.entity.Trend;
 import com.shokal.binancepricetracker.repository.PriceRepository;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -16,6 +15,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
@@ -27,8 +27,7 @@ import java.util.Optional;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 public class PriceServiceTests {
@@ -38,6 +37,13 @@ public class PriceServiceTests {
     private PriceRepository priceRepository;
     @InjectMocks
     private PriceService priceService;
+
+    @BeforeEach
+    void setUp() {
+        ReflectionTestUtils.setField(
+                priceService, "defaultSymbol", "BNBUSDT"
+        );
+    }
 
     @Test
     @DisplayName("Test the price is saving if no exception occurs")
@@ -238,5 +244,200 @@ public class PriceServiceTests {
         verify(priceRepository).findAllByFetchedAtBetween(
                 from, to, PageRequest.of(pageNumber, size)
         );
+    }
+
+    @Test
+    @DisplayName("Test downward trend returns if no exception occurs")
+    public void shouldReturnDownwardTrendResponseWhenNoExceptionOccurs() {
+        OffsetDateTime from = OffsetDateTime.of(
+                2026, 10, 15, 10,
+                15, 10, 15, ZoneOffset.UTC
+        );
+        OffsetDateTime to = OffsetDateTime.of(
+                2026, 10, 30, 10,
+                15, 10, 15, ZoneOffset.UTC
+        );
+
+        Price fromPrice = new Price();
+        fromPrice.setId(99L);
+        fromPrice.setPrice(BigDecimal.valueOf(600.00));
+        fromPrice.setSymbol("BNBUSDT");
+        fromPrice.setFetchedAt(from);
+
+        Price toPrice = new Price();
+        toPrice.setId(92L);
+        toPrice.setPrice(BigDecimal.valueOf(500.00));
+        toPrice.setSymbol("BNBUSDT");
+        toPrice.setFetchedAt(to);
+
+        given(priceRepository
+                .findFirstByFetchedAtBetweenOrderByFetchedAtAsc(from, to))
+                .willReturn(Optional.of(fromPrice));
+
+        given(priceRepository
+                .findFirstByFetchedAtBetweenOrderByFetchedAtDesc(from, to))
+                .willReturn(Optional.of(toPrice));
+
+        TrendResponse response = priceService.getTrendByTime(from, to);
+
+        assertEquals(Trend.DOWNWARD, response.trend());
+        assertEquals(from, response.startDate());
+        assertEquals(to, response.endDate());
+        assertEquals("BNBUSDT", response.symbol());
+
+        verify(priceRepository)
+                .findFirstByFetchedAtBetweenOrderByFetchedAtAsc(from, to);
+        verify(priceRepository)
+                .findFirstByFetchedAtBetweenOrderByFetchedAtDesc(from, to);
+    }
+
+    @Test
+    @DisplayName("Test upward trend returns if no exception occurs")
+    public void shouldReturnUpwardTrendResponseWhenNoExceptionOccurs() {
+        OffsetDateTime from = OffsetDateTime.of(
+                2026, 10, 15, 10,
+                15, 10, 15, ZoneOffset.UTC
+        );
+        OffsetDateTime to = OffsetDateTime.of(
+                2026, 10, 30, 10,
+                15, 10, 15, ZoneOffset.UTC
+        );
+
+        Price fromPrice = new Price();
+        fromPrice.setId(99L);
+        fromPrice.setPrice(BigDecimal.valueOf(500));
+        fromPrice.setSymbol("BNBUSDT");
+        fromPrice.setFetchedAt(from);
+
+        Price toPrice = new Price();
+        toPrice.setId(92L);
+        toPrice.setPrice(BigDecimal.valueOf(600));
+        toPrice.setSymbol("BNBUSDT");
+        toPrice.setFetchedAt(to);
+
+        given(priceRepository
+                .findFirstByFetchedAtBetweenOrderByFetchedAtAsc(from, to))
+                .willReturn(Optional.of(fromPrice));
+
+        given(priceRepository
+                .findFirstByFetchedAtBetweenOrderByFetchedAtDesc(from, to))
+                .willReturn(Optional.of(toPrice));
+
+        TrendResponse response = priceService.getTrendByTime(from, to);
+
+        assertEquals(Trend.UPWARD, response.trend());
+        assertEquals(from, response.startDate());
+        assertEquals(to, response.endDate());
+        assertEquals("BNBUSDT", response.symbol());
+
+        verify(priceRepository)
+                .findFirstByFetchedAtBetweenOrderByFetchedAtAsc(from, to);
+        verify(priceRepository)
+                .findFirstByFetchedAtBetweenOrderByFetchedAtDesc(from, to);
+    }
+
+    @Test
+    @DisplayName("Test flat trend returns if no exception occurs")
+    public void shouldReturnFlatTrendResponseWhenNoExceptionOccurs() {
+        OffsetDateTime from = OffsetDateTime.of(
+                2026, 10, 15, 10,
+                15, 10, 15, ZoneOffset.UTC
+        );
+        OffsetDateTime to = OffsetDateTime.of(
+                2026, 10, 30, 10,
+                15, 10, 15, ZoneOffset.UTC
+        );
+
+        Price fromPrice = new Price();
+        fromPrice.setId(99L);
+        fromPrice.setPrice(BigDecimal.valueOf(500));
+        fromPrice.setSymbol("BNBUSDT");
+        fromPrice.setFetchedAt(from);
+
+        Price toPrice = new Price();
+        toPrice.setId(92L);
+        toPrice.setPrice(BigDecimal.valueOf(500));
+        toPrice.setSymbol("BNBUSDT");
+        toPrice.setFetchedAt(to);
+
+        given(priceRepository
+                .findFirstByFetchedAtBetweenOrderByFetchedAtAsc(from, to))
+                .willReturn(Optional.of(fromPrice));
+
+        given(priceRepository
+                .findFirstByFetchedAtBetweenOrderByFetchedAtDesc(from, to))
+                .willReturn(Optional.of(toPrice));
+
+        TrendResponse response = priceService.getTrendByTime(from, to);
+
+        assertEquals(Trend.FLAT, response.trend());
+        assertEquals(from, response.startDate());
+        assertEquals(to, response.endDate());
+        assertEquals("BNBUSDT", response.symbol());
+
+        verify(priceRepository)
+                .findFirstByFetchedAtBetweenOrderByFetchedAtAsc(from, to);
+        verify(priceRepository)
+                .findFirstByFetchedAtBetweenOrderByFetchedAtDesc(from, to);
+    }
+
+    @Test
+    @DisplayName("Test the ResponseStatusException throws " +
+            "when no prices found for the given period")
+    public void shouldThrowResponseStatusExceptionWhenFromPriceNotFound() {
+        OffsetDateTime from = OffsetDateTime.of(
+                2026, 10, 15, 10,
+                15, 10, 15, ZoneOffset.UTC
+        );
+        OffsetDateTime to = OffsetDateTime.of(
+                2026, 10, 30, 10,
+                15, 10, 15, ZoneOffset.UTC
+        );
+
+        given(priceRepository
+                .findFirstByFetchedAtBetweenOrderByFetchedAtAsc(from, to))
+                .willReturn(Optional.empty());
+
+        assertThrows(ResponseStatusException.class,
+                () -> priceService.getTrendByTime(from, to));
+
+        verify(priceRepository)
+                .findFirstByFetchedAtBetweenOrderByFetchedAtAsc(from, to);
+        verifyNoMoreInteractions(priceRepository);
+    }
+
+    @Test
+    @DisplayName("Test the ResponseStatusException throws " +
+            "when no prices found for the given period")
+    public void shouldThrowResponseStatusExceptionWhenToPriceNotFound() {
+        OffsetDateTime from = OffsetDateTime.of(
+                2026, 10, 15, 10,
+                15, 10, 15, ZoneOffset.UTC
+        );
+        OffsetDateTime to = OffsetDateTime.of(
+                2026, 10, 30, 10,
+                15, 10, 15, ZoneOffset.UTC
+        );
+
+        Price fromPrice = new Price();
+        fromPrice.setId(99L);
+        fromPrice.setPrice(BigDecimal.valueOf(500));
+        fromPrice.setSymbol("BNBUSDT");
+        fromPrice.setFetchedAt(from);
+
+        given(priceRepository
+                .findFirstByFetchedAtBetweenOrderByFetchedAtAsc(from, to))
+                .willReturn(Optional.of(fromPrice));
+        given(priceRepository
+                .findFirstByFetchedAtBetweenOrderByFetchedAtDesc(from, to))
+                .willReturn(Optional.empty());
+
+        assertThrows(ResponseStatusException.class,
+                () -> priceService.getTrendByTime(from, to));
+
+        verify(priceRepository)
+                .findFirstByFetchedAtBetweenOrderByFetchedAtAsc(from, to);
+        verify(priceRepository)
+                .findFirstByFetchedAtBetweenOrderByFetchedAtDesc(from, to);
     }
 }
