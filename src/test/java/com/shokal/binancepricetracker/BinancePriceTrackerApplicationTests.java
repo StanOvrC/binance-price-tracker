@@ -1,5 +1,6 @@
 package com.shokal.binancepricetracker;
 
+import com.shokal.binancepricetracker.client.BinanceClient;
 import com.shokal.binancepricetracker.dto.AvgPriceResponse;
 import com.shokal.binancepricetracker.dto.PagedPriceResponse;
 import com.shokal.binancepricetracker.dto.PriceResponse;

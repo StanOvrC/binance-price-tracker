@@ -1,6 +1,6 @@
 package com.shokal.binancepricetracker.service;
 
-import com.shokal.binancepricetracker.BinanceClient;
+import com.shokal.binancepricetracker.client.BinanceClient;
 import com.shokal.binancepricetracker.dto.*;
 import com.shokal.binancepricetracker.entity.Price;
 import com.shokal.binancepricetracker.entity.Trend;
@@ -156,14 +156,14 @@ public class PriceServiceTests {
                 2026, 10, 30, 10,
                 15, 10, 15, ZoneOffset.UTC
         );
-        given(priceRepository.findAllByFetchedAtFromTo(from, to))
+        given(priceRepository.findAveragePriceBetween(from, to))
                 .willReturn(Optional.of(BigDecimal.valueOf(701.002)));
 
         AvgPriceResponse avgPriceResponse = priceService.getAvgPrice(from, to);
 
         assertEquals(BigDecimal.valueOf(701.002), avgPriceResponse.averagePrice());
 
-        verify(priceRepository).findAllByFetchedAtFromTo(from, to);
+        verify(priceRepository).findAveragePriceBetween(from, to);
     }
 
     @Test
@@ -197,13 +197,13 @@ public class PriceServiceTests {
                 2026, 10, 30, 10,
                 15, 10, 15, ZoneOffset.UTC
         );
-        given(priceRepository.findAllByFetchedAtFromTo(from, to))
+        given(priceRepository.findAveragePriceBetween(from, to))
                 .willReturn(Optional.empty());
 
         assertThrows(ResponseStatusException.class,
                 () -> priceService.getAvgPrice(from, to));
 
-        verify(priceRepository).findAllByFetchedAtFromTo(from, to);
+        verify(priceRepository).findAveragePriceBetween(from, to);
     }
 
     @Test

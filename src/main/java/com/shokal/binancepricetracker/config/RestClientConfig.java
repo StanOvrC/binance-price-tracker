@@ -1,4 +1,4 @@
-package com.shokal.binancepricetracker;
+package com.shokal.binancepricetracker.config;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;

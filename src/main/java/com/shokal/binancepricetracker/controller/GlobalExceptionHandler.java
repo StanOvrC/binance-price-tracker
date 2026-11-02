@@ -1,6 +1,8 @@
 package com.shokal.binancepricetracker.controller;
 
 import com.shokal.binancepricetracker.dto.ErrorResponse;
+import jakarta.validation.ConstraintViolationException;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -20,5 +22,16 @@ public class GlobalExceptionHandler {
                 OffsetDateTime.now(ZoneOffset.UTC)
         );
         return ResponseEntity.status(ex.getStatusCode()).body(errorResponse);
+    }
+
+    @ExceptionHandler(ConstraintViolationException.class)
+    public ResponseEntity<ErrorResponse> handleValidationException(
+            ConstraintViolationException ex) {
+        ErrorResponse errorResponse = new ErrorResponse(
+                HttpStatus.BAD_REQUEST.value(),
+                ex.getMessage(),
+                OffsetDateTime.now(ZoneOffset.UTC)
+        );
+        return ResponseEntity.badRequest().body(errorResponse);
     }
 }

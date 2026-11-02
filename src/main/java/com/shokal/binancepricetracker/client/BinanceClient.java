@@ -1,4 +1,4 @@
-package com.shokal.binancepricetracker;
+package com.shokal.binancepricetracker.client;
 
 import com.shokal.binancepricetracker.dto.BinancePriceResponse;
 import lombok.RequiredArgsConstructor;

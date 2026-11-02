@@ -15,7 +15,7 @@ public interface PriceRepository extends JpaRepository<Price, Long> {
     Optional<Price> findFirstByOrderByFetchedAtDesc();
 
     @Query("SELECT CAST(AVG(p.price) AS BIGDECIMAL) FROM Price p WHERE p.fetchedAt BETWEEN :from AND :to")
-    Optional<BigDecimal> findAllByFetchedAtFromTo(@Param("from") OffsetDateTime from, @Param("to") OffsetDateTime to);
+    Optional<BigDecimal> findAveragePriceBetween(@Param("from") OffsetDateTime from, @Param("to") OffsetDateTime to);
 
     Page<Price> findAllByFetchedAtBetween(OffsetDateTime from, OffsetDateTime to, Pageable pageable);
 

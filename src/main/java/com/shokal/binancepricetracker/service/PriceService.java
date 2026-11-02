@@ -1,6 +1,6 @@
 package com.shokal.binancepricetracker.service;
 
-import com.shokal.binancepricetracker.BinanceClient;
+import com.shokal.binancepricetracker.client.BinanceClient;
 import com.shokal.binancepricetracker.dto.*;
 import com.shokal.binancepricetracker.entity.Price;
 import com.shokal.binancepricetracker.entity.Trend;
@@ -49,7 +49,7 @@ public class PriceService {
 
     public AvgPriceResponse getAvgPrice(OffsetDateTime from, OffsetDateTime to) {
         validateDates(from, to);
-        BigDecimal avgPrice = priceRepository.findAllByFetchedAtFromTo(from, to)
+        BigDecimal avgPrice = priceRepository.findAveragePriceBetween(from, to)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
                         "No prices found for the given period"));
         return new AvgPriceResponse(avgPrice);
