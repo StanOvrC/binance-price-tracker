@@ -14,7 +14,7 @@ import java.util.Optional;
 public interface PriceRepository extends JpaRepository<Price, Long> {
     Optional<Price> findFirstByOrderByFetchedAtDesc();
 
-    @Query("SELECT CAST(AVG(p.price) AS BIGDECIMAL) FROM Price p WHERE p.fetchedAt BETWEEN :from AND :to")
+    @Query(value = "SELECT AVG(price) FROM price WHERE fetched_at BETWEEN :from AND :to", nativeQuery = true)
     Optional<BigDecimal> findAveragePriceBetween(@Param("from") OffsetDateTime from, @Param("to") OffsetDateTime to);
 
     Page<Price> findAllByFetchedAtBetween(OffsetDateTime from, OffsetDateTime to, Pageable pageable);
@@ -22,4 +22,6 @@ public interface PriceRepository extends JpaRepository<Price, Long> {
     Optional<Price> findFirstByFetchedAtBetweenOrderByFetchedAtAsc(OffsetDateTime from, OffsetDateTime to);
 
     Optional<Price> findFirstByFetchedAtBetweenOrderByFetchedAtDesc(OffsetDateTime from, OffsetDateTime to);
+
+    boolean existsBySymbolAndCloseTime(String symbol, Long closeTime);
 }

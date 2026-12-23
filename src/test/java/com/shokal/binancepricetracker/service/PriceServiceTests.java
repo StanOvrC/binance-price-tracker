@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
@@ -31,6 +32,8 @@ import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 public class PriceServiceTests {
+    @Spy
+    private PriceMapper priceMapper = new PriceMapper();
     @Mock
     private BinanceClient binanceClient;
     @Mock
@@ -42,6 +45,9 @@ public class PriceServiceTests {
     void setUp() {
         ReflectionTestUtils.setField(
                 priceService, "defaultSymbol", "BNBUSDT"
+        );
+        ReflectionTestUtils.setField(
+                priceMapper, "defaultSymbol", "BNBUSDT"
         );
     }
 
@@ -117,6 +123,7 @@ public class PriceServiceTests {
         latest.setId(999L);
         latest.setSymbol("BNBUSDT");
         latest.setPrice(BigDecimal.valueOf(701.002));
+        latest.setFetchedAt(OffsetDateTime.now(ZoneOffset.UTC));
 
 
         given(priceRepository.findFirstByOrderByFetchedAtDesc())
@@ -439,5 +446,24 @@ public class PriceServiceTests {
                 .findFirstByFetchedAtBetweenOrderByFetchedAtAsc(from, to);
         verify(priceRepository)
                 .findFirstByFetchedAtBetweenOrderByFetchedAtDesc(from, to);
+    }
+
+    @Test
+    @DisplayName("Test the price is not saving when duplicate closeTime exists")
+    public void shouldNotSavePriceWhenDuplicateCloseTimeExists() {
+        BinancePriceResponse response = new BinancePriceResponse(
+                5, BigDecimal.valueOf(701.002), 1793363212330L
+        );
+
+        given(binanceClient.getCurrentPrice())
+                .willReturn(response);
+        given(priceRepository.existsBySymbolAndCloseTime("BNBUSDT", response.closeTime()))
+                .willReturn(true);
+
+        priceService.save();
+
+        verify(binanceClient).getCurrentPrice();
+        verify(priceRepository).existsBySymbolAndCloseTime("BNBUSDT", response.closeTime());
+        verify(priceRepository, never()).save(any(Price.class));
     }
 }

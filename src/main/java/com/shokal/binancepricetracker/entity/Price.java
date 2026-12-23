@@ -2,21 +2,18 @@ package com.shokal.binancepricetracker.entity;
 
 import jakarta.persistence.*;
 import lombok.Getter;
+import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
-import java.time.ZoneOffset;
 
 @Entity
 @Getter
 @Setter
 @Table(name = "price")
+@NoArgsConstructor
 public class Price {
-    public Price() {
-        this.fetchedAt = OffsetDateTime.now(ZoneOffset.UTC);
-    }
-
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -26,4 +23,6 @@ public class Price {
     private BigDecimal price;
     @Column(name = "fetched_at")
     private OffsetDateTime fetchedAt;
+    @Column(name = "close_time")
+    private Long closeTime;
 }

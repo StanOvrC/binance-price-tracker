@@ -8,10 +8,10 @@ import com.shokal.binancepricetracker.repository.PriceRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
-import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -23,28 +23,44 @@ import java.util.List;
 @RequiredArgsConstructor
 @Slf4j
 public class PriceService {
+    private final PriceMapper priceMapper;
     private final BinanceClient binanceClient;
     private final PriceRepository priceRepository;
     @Value("${binance.api.symbol}")
     private String defaultSymbol;
 
-    @Scheduled(fixedDelayString = "${binance.poll.interval}")
     public void save() {
+        BinancePriceResponse response;
         try {
-            BinancePriceResponse response = binanceClient.getCurrentPrice();
-            if (response != null && response.price() != null) {
-                Price saved = priceRepository.save(mapToPrice(response));
-                log.info("Saved new price for {}: {}", saved.getSymbol(), saved.getPrice());
-            }
+            response = binanceClient.getCurrentPrice();
         } catch (Exception e) {
             log.error("Failed to fetch price from Binance: {}", e.getMessage());
+            return;
+        }
+
+        if (response == null || response.price() == null || response.closeTime() == null) {
+            return;
+        }
+
+        if (priceRepository.existsBySymbolAndCloseTime(defaultSymbol, response.closeTime())) {
+            log.info("Skipped duplicate price for {} with closeTime {}", defaultSymbol, response.closeTime());
+            return;
+        }
+
+        try {
+            Price saved = priceRepository.save(priceMapper.mapToPrice(response));
+            log.info("Saved new price for {}: {}", saved.getSymbol(), saved.getPrice());
+        } catch (DataIntegrityViolationException e) {
+            log.info("Duplicate price skipped for {} with closeTime {}", defaultSymbol, response.closeTime());
+        } catch (Exception e) {
+            log.error("Failed to save price to database: {}", e.getMessage());
         }
     }
 
     public PriceResponse getCurrentPrice() {
         Price latest = priceRepository.findFirstByOrderByFetchedAtDesc()
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No prices found"));
-        return mapToPriceResponse(latest);
+        return priceMapper.mapToPriceResponse(latest);
     }
 
     public AvgPriceResponse getAvgPrice(OffsetDateTime from, OffsetDateTime to) {
@@ -60,16 +76,10 @@ public class PriceService {
         Page<Price> pricePage = priceRepository.findAllByFetchedAtBetween(from, to, PageRequest.of(page, size));
 
         List<PriceResponse> items = pricePage.getContent().stream()
-                .map(this::mapToPriceResponse)
+                .map(priceMapper::mapToPriceResponse)
                 .toList();
 
-        return new PagedPriceResponse(
-                items,
-                pricePage.getNumber(),
-                pricePage.getSize(),
-                pricePage.getTotalElements(),
-                pricePage.hasNext()
-        );
+        return priceMapper.mapToPagedPriceResponse(pricePage, items);
     }
 
     public TrendResponse getTrendByTime(OffsetDateTime from, OffsetDateTime to) {
@@ -79,6 +89,12 @@ public class PriceService {
         BigDecimal toPrice = priceRepository.findFirstByFetchedAtBetweenOrderByFetchedAtDesc(from, to)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No prices found")).getPrice();
 
+        Trend trend = calculateTrend(fromPrice, toPrice);
+
+        return new TrendResponse(defaultSymbol, from, to, trend);
+    }
+
+    private Trend calculateTrend(BigDecimal fromPrice, BigDecimal toPrice) {
         Trend trend;
         if (fromPrice.compareTo(toPrice) > 0) {
             trend = Trend.DOWNWARD;
@@ -87,25 +103,12 @@ public class PriceService {
         } else {
             trend = Trend.FLAT;
         }
-
-        return new TrendResponse(defaultSymbol, from, to, trend);
+        return trend;
     }
 
     private void validateDates(OffsetDateTime from, OffsetDateTime to) {
         if (from.isAfter(to)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "'from' date must be before 'to' date");
         }
-    }
-
-    private Price mapToPrice(BinancePriceResponse response) {
-        Price price = new Price();
-        price.setSymbol(defaultSymbol);
-        price.setPrice(response.price());
-        return price;
-    }
-
-    private PriceResponse mapToPriceResponse(Price price) {
-        return new PriceResponse(price.getSymbol(), price.getPrice(),
-                price.getFetchedAt());
     }
 }

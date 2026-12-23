@@ -47,6 +47,7 @@ class BinancePriceTrackerApplicationTests {
                 10, 10, 10, 10,
                 ZoneOffset.UTC
         ));
+        p1.setCloseTime(1L);
 
         Price p2 = new Price();
         p2.setPrice(BigDecimal.valueOf(500));
@@ -56,6 +57,7 @@ class BinancePriceTrackerApplicationTests {
                 10, 20, 10, 10,
                 ZoneOffset.UTC
         ));
+        p2.setCloseTime(2L);
 
         OffsetDateTime from = OffsetDateTime.of(
                 2026, 10, 30,
